@@ -129,7 +129,7 @@ const GEAR=$('nav').innerHTML;
 const KEY='neo-katalog';
 // Tempel alamat Firebase Realtime Database di sini, contoh: https://nama-proyek-default-rtdb.firebaseio.com
 // Kalau kosong, data disimpan di perangkat ini saja.
-const DB_URL='https://console.firebase.google.com/project/neo-katalog/database/neo-katalog-default-rtdb/data/~2F';
+const DB_URL='https://neo-katalog-default-rtdb.asia-southeast1.firebasedatabase.app';
 async function minta(path,method='GET',data){
   const r=await fetch(DB_URL.replace(/\/+$/,'')+'/'+path+'.json',{method,cache:'no-store',body:data===undefined?undefined:JSON.stringify(data)});
   if(!r.ok)throw new Error('Database menolak: '+r.status);
