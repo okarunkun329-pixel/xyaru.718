@@ -122,16 +122,34 @@ input:invalid{border-color:var(--danger)}
 </section>
 <div id="undo" role="status" hidden><span id="undoTeks"></span><button id="batalHapus">Urungkan</button></div>
 </div>
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyANUDjPE3Jer93g1wyPiAYRySyM9dUhXzs",
+  authDomain: "neo-katalog.firebaseapp.com",
+  databaseURL: "https://neo-katalog-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "neo-katalog",
+  storageBucket: "neo-katalog.firebasestorage.app",
+  messagingSenderId: "117216384758",
+  appId: "1:117216384758:web:d5c97e25827267d3d43ed7",
+  measurementId: "G-D5QT2YXBB3"
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+
 const $=id=>document.getElementById(id);
 let items=[],editId=null,db=null,siap=false;
 const GEAR=$('nav').innerHTML;
 const KEY='neo-katalog';
 // Tempel alamat Firebase Realtime Database di sini, contoh: https://nama-proyek-default-rtdb.firebaseio.com
 // Kalau kosong, data disimpan di perangkat ini saja.
-const DB_URL='https://console.firebase.google.com/project/neo-katalog/database/neo-katalog-default-rtdb/data/~2F';
+const DB_URL='https://neo-katalog-default-rtdb.asia-southeast1.firebasedatabase.app';
 async function minta(path,method='GET',data){
-  const r=await fetch(DB_URL.replace(/\/+$/,'')+'/'+path+'.json',{method,cache:'no-store',body:data===undefined?undefined:JSON.stringify(data)});
+  if(!auth.currentUser)throw new Error('Autentikasi belum siap');
+  const token=await auth.currentUser.getIdToken();
+  const r=await fetch(DB_URL.replace(/\/+$/,'')+'/'+path+'.json?auth='+encodeURIComponent(token),{method,cache:'no-store',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   if(!r.ok)throw new Error('Database menolak: '+r.status);
   return r.json();
 }
@@ -313,15 +331,31 @@ function pakaiLokal(){
   const x=lokal();items=x.items||[];judul(x.nama);siap=true;gambar();
   $('status').textContent='Mode perangkat: data hanya tersimpan di sini.';
 }
-(()=>{
+(async()=>{
   gambar();
   db=!!DB_URL;
   if(!db)return pakaiLokal();
   const gagal=()=>$('status').textContent='Penyimpanan online belum terbaca. Periksa koneksi.';
-  const segarkan=()=>muat().catch(gagal);
-  segarkan();
-  const es=new EventSource(DB_URL.replace(/\/+$/,'')+'/.json');
-  es.addEventListener('put',segarkan);es.addEventListener('patch',segarkan);es.onerror=gagal;
+  try{
+    await signInAnonymously(auth);
+    const token=await auth.currentUser.getIdToken();
+    $('status').textContent='Autentikasi berhasil. Memuat database…';
+    const uid=auth.currentUser.uid;
+    $('status').textContent='Akun anonim siap. UID: '+uid+' — database perlu Rules yang mengizinkan UID ini.';
+    try{
+      await muat();
+      const segarkan=()=>muat().catch(gagal);
+      const es=new EventSource(DB_URL.replace(/\/+$/,'')+'/.json?auth='+encodeURIComponent(token));
+      es.addEventListener('put',segarkan);es.addEventListener('patch',segarkan);es.onerror=gagal;
+      $('status').textContent='Firebase terhubung. UID: '+uid;
+    }catch(dbErr){
+      $('status').textContent='Akun anonim siap. Salin UID untuk mengunci Rules: '+uid;
+      console.warn('Database belum diizinkan:',dbErr);
+    }
+  }catch(err){
+    $('status').textContent='Autentikasi Firebase gagal. Periksa Anonymous Authentication.';
+    console.error('Firebase:',err);
+  }
 })();
 </script>
 </body>
